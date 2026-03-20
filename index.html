@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>摄像头控制面板</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .status-bar {
+            background: rgba(255,255,255,0.1);
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ff4444;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-dot.connected {
+            background: #00ff88;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+        
+        .video-container {
+            background: rgba(0,0,0,0.5);
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        #videoElement {
+            width: 100%;
+            display: block;
+            transform: scaleX(-1);
+        }
+        
+        .video-placeholder {
+            aspect-ratio: 16/9;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.3);
+            color: #888;
+        }
+        
+        .video-placeholder svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 15px;
+        }
+        
+        .control-panel {
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            padding: 20px;
+        }
+        
+        .control-section {
+            margin-bottom: 25px;
+        }
+        
+        .control-section h3 {
+            margin-bottom: 15px;
+            font-size: 1.1em;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #00ff88 0%, #00cc6a 100%);
+            color: #000;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0,255,136,0.4);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #ff4444 0%, #cc0000 100%);
+            color: #fff;
+        }
+        
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(255,68,68,0.4);
+        }
+        
+        .btn-secondary {
+            background: rgba(255,255,255,0.2);
+            color: #fff;
+        }
+        
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.3);
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        
+        .camera-select {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            font-size: 1em;
+            margin-bottom: 15px;
+        }
+        
+        .camera-select option {
+            background: #1a1a2e;
+        }
+        
+        .log-container {
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: 'Consolas', monospace;
+            font-size: 0.85em;
+        }
+        
+        .log-entry {
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+        
+        .log-time {
+            color: #888;
+            margin-right: 10px;
+        }
+        
+        .log-success { color: #00ff88; }
+        .log-error { color: #ff4444; }
+        .log-info { color: #4488ff; }
+        
+        .photo-canvas {
+            display: none;
+        }
+        
+        .cache-gallery {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .cache-item {
+            position: relative;
+            border-radius: 8px;
+            overflow: hidden;
+            background: rgba(0,0,0,0.3);
+        }
+        
+        .cache-item img {
+            width: 100%;
+            display: block;
+            cursor: pointer;
+        }
+        
+        .cache-item:hover .cache-overlay {
+            opacity: 1;
+        }
+        
+        .cache-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.7);
+            padding: 5px;
+            display: flex;
+            justify-content: space-between;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .cache-overlay button {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: #fff;
+            padding: 3px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8em;
+        }
+        
+        .cache-overlay button:hover {
+            background: rgba(255,255,255,0.3);
+        }
+        
+        @media (max-width: 900px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📷 摄像头控制面板</h1>
+        
+        <div class="status-bar">
+            <div class="status-indicator">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="statusText">未连接</span>
+            </div>
+            <div id="serverInfo">服务器: ws://localhost:8765</div>
+        </div>
+        
+        <div class="main-content">
+            <div class="video-container">
+                <div class="video-placeholder" id="videoPlaceholder">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/>
+                    </svg>
+                    <span>点击"启动摄像头"开始</span>
+                </div>
+                <video id="videoElement" autoplay playsinline style="display: none;"></video>
+            </div>
+            
+            <div class="control-panel">
+                <div class="control-section">
+                    <h3>摄像头选择</h3>
+                    <select class="camera-select" id="cameraSelect">
+                        <option value="">选择摄像头...</option>
+                    </select>
+                    <button class="btn btn-secondary" id="refreshCameras">刷新摄像头列表</button>
+                </div>
+                
+                <div class="control-section">
+                    <h3>摄像头控制</h3>
+                    <button class="btn btn-primary" id="startCamera">启动摄像头</button>
+                    <button class="btn btn-danger" id="stopCamera" disabled>停止摄像头</button>
+                </div>
+                
+                <div class="control-section">
+                    <h3>拍照/录像</h3>
+                    <button class="btn btn-secondary" id="capturePhoto" disabled>📷 拍照下载</button>
+                    <button class="btn btn-secondary" id="screenshotCache" disabled>🖼️ 截屏保存缓存</button>
+                    <button class="btn btn-secondary" id="startRecording" disabled>🔴 开始录像</button>
+                    <button class="btn btn-danger" id="stopRecording" disabled style="display: none;">⏹ 停止录像</button>
+                </div>
+                
+                <div class="control-section">
+                    <h3>缓存图片</h3>
+                    <button class="btn btn-secondary" id="viewCachedImages">📂 查看缓存图片</button>
+                    <button class="btn btn-danger" id="clearCache">🗑️ 清除缓存</button>
+                    <div class="cache-gallery" id="cacheGallery"></div>
+                </div>
+                
+                <div class="control-section">
+                    <h3>操作日志</h3>
+                    <div class="log-container" id="logContainer"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <canvas class="photo-canvas" id="photoCanvas"></canvas>
+    
+    <script>
+        class CameraController {
+            constructor() {
+                this.ws = null;
+                this.stream = null;
+                this.mediaRecorder = null;
+                this.recordedChunks = [];
+                this.isRecording = false;
+                this.cameras = [];
+                this.cacheName = 'camera-screenshots-v1';
+                
+                this.initElements();
+                this.connectWebSocket();
+                this.bindEvents();
+                this.initCache();
+                this.checkCameraPermission();
+            }
+            
+            async checkCameraPermission() {
+                try {
+                    const permission = await navigator.permissions.query({ name: 'camera' });
+                    this.log(`摄像头权限状态: ${permission.state}`, 'info');
+                    
+                    if (permission.state === 'granted') {
+                        await this.refreshCameras();
+                    }
+                    
+                    permission.onchange = async () => {
+                        this.log(`摄像头权限状态变更: ${permission.state}`, 'info');
+                        if (permission.state === 'granted') {
+                            await this.refreshCameras();
+                        }
+                    };
+                } catch (e) {
+                    this.log('无法检查摄像头权限状态', 'info');
+                }
+            }
+            
+            initElements() {
+                this.video = document.getElementById('videoElement');
+                this.videoPlaceholder = document.getElementById('videoPlaceholder');
+                this.cameraSelect = document.getElementById('cameraSelect');
+                this.statusDot = document.getElementById('statusDot');
+                this.statusText = document.getElementById('statusText');
+                this.logContainer = document.getElementById('logContainer');
+                this.photoCanvas = document.getElementById('photoCanvas');
+                this.cacheGallery = document.getElementById('cacheGallery');
+                
+                this.startCameraBtn = document.getElementById('startCamera');
+                this.stopCameraBtn = document.getElementById('stopCamera');
+                this.capturePhotoBtn = document.getElementById('capturePhoto');
+                this.screenshotCacheBtn = document.getElementById('screenshotCache');
+                this.startRecordingBtn = document.getElementById('startRecording');
+                this.stopRecordingBtn = document.getElementById('stopRecording');
+                this.refreshCamerasBtn = document.getElementById('refreshCameras');
+                this.viewCachedImagesBtn = document.getElementById('viewCachedImages');
+                this.clearCacheBtn = document.getElementById('clearCache');
+            }
+            
+            connectWebSocket() {
+                const wsUrl = 'ws://localhost:8765';
+                this.log('正在连接服务器...', 'info');
+                
+                this.ws = new WebSocket(wsUrl);
+                
+                this.ws.onopen = () => {
+                    this.log('已连接到服务器', 'success');
+                    this.statusDot.classList.add('connected');
+                    this.statusText.textContent = '已连接';
+                    this.sendCommand('get_camera_list');
+                };
+                
+                this.ws.onclose = () => {
+                    this.log('与服务器断开连接', 'error');
+                    this.statusDot.classList.remove('connected');
+                    this.statusText.textContent = '未连接';
+                };
+                
+                this.ws.onerror = (error) => {
+                    this.log('连接错误', 'error');
+                };
+                
+                this.ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    this.handleServerMessage(data);
+                };
+            }
+            
+            sendCommand(command, params = {}) {
+                if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                    this.ws.send(JSON.stringify({ command, ...params }));
+                }
+            }
+            
+            handleServerMessage(data) {
+                switch (data.command) {
+                    case 'camera_list':
+                        this.updateCameraList(data.cameras);
+                        break;
+                    case 'camera_started':
+                        this.log(data.message, 'success');
+                        break;
+                    case 'camera_stopped':
+                        this.log(data.message, 'info');
+                        break;
+                    case 'photo_captured':
+                        this.log(data.message, 'success');
+                        break;
+                    case 'recording_started':
+                        this.log(data.message, 'success');
+                        break;
+                    case 'recording_stopped':
+                        this.log(data.message, 'info');
+                        break;
+                    case 'pong':
+                        break;
+                    default:
+                        if (data.message) {
+                            this.log(data.message, data.status === 'error' ? 'error' : 'info');
+                        }
+                }
+            }
+            
+            bindEvents() {
+                this.startCameraBtn.addEventListener('click', () => this.startCamera());
+                this.stopCameraBtn.addEventListener('click', () => this.stopCamera());
+                this.capturePhotoBtn.addEventListener('click', () => this.capturePhoto());
+                this.screenshotCacheBtn.addEventListener('click', () => this.screenshotToCache());
+                this.startRecordingBtn.addEventListener('click', () => this.startRecording());
+                this.stopRecordingBtn.addEventListener('click', () => this.stopRecording());
+                this.refreshCamerasBtn.addEventListener('click', () => this.refreshCameras());
+                this.viewCachedImagesBtn.addEventListener('click', () => this.loadCachedImages());
+                this.clearCacheBtn.addEventListener('click', () => this.clearAllCache());
+            }
+            
+            async refreshCameras() {
+                try {
+                    let tempStream = null;
+                    
+                    if (this.cameras.length === 0 || !this.cameras[0].label) {
+                        this.log('正在请求摄像头权限...', 'info');
+                        try {
+                            tempStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                        } catch (permError) {
+                            this.log('摄像头权限被拒绝: ' + permError.message, 'error');
+                            return;
+                        }
+                    }
+                    
+                    const devices = await navigator.mediaDevices.enumerateDevices();
+                    this.cameras = devices.filter(device => device.kind === 'videoinput');
+                    
+                    if (tempStream) {
+                        tempStream.getTracks().forEach(track => track.stop());
+                    }
+                    
+                    this.cameraSelect.innerHTML = '<option value="">选择摄像头...</option>';
+                    
+                    if (this.cameras.length === 0) {
+                        this.log('未检测到摄像头设备', 'error');
+                        this.cameraSelect.innerHTML = '<option value="">未检测到摄像头</option>';
+                        return;
+                    }
+                    
+                    this.cameras.forEach((camera, index) => {
+                        const option = document.createElement('option');
+                        option.value = camera.deviceId;
+                        option.textContent = camera.label || `摄像头 ${index + 1}`;
+                        this.cameraSelect.appendChild(option);
+                    });
+                    
+                    this.log(`发现 ${this.cameras.length} 个摄像头`, 'success');
+                } catch (error) {
+                    this.log('无法获取摄像头列表: ' + error.message, 'error');
+                }
+            }
+            
+            updateCameraList(cameras) {
+                this.log(`服务器返回 ${cameras.length} 个摄像头`, 'info');
+            }
+            
+            async startCamera() {
+                try {
+                    const constraints = {
+                        video: {
+                            width: { ideal: 1280 },
+                            height: { ideal: 720 },
+                            facingMode: 'user'
+                        },
+                        audio: false
+                    };
+                    
+                    const selectedCamera = this.cameraSelect.value;
+                    if (selectedCamera) {
+                        constraints.video.deviceId = { exact: selectedCamera };
+                    }
+                    
+                    this.stream = await navigator.mediaDevices.getUserMedia(constraints);
+                    this.video.srcObject = this.stream;
+                    this.video.style.display = 'block';
+                    this.videoPlaceholder.style.display = 'none';
+                    
+                    this.startCameraBtn.disabled = true;
+                    this.stopCameraBtn.disabled = false;
+                    this.capturePhotoBtn.disabled = false;
+                    this.screenshotCacheBtn.disabled = false;
+                    this.startRecordingBtn.disabled = false;
+                    
+                    this.sendCommand('start_camera', { camera_id: selectedCamera || 'default' });
+                    this.log('摄像头已启动', 'success');
+                    
+                    if (this.cameras.length === 0) {
+                        await this.refreshCameras();
+                    }
+                    
+                } catch (error) {
+                    this.log('无法启动摄像头: ' + error.message, 'error');
+                }
+            }
+            
+            stopCamera() {
+                if (this.stream) {
+                    this.stream.getTracks().forEach(track => track.stop());
+                    this.stream = null;
+                    this.video.srcObject = null;
+                    this.video.style.display = 'none';
+                    this.videoPlaceholder.style.display = 'flex';
+                    
+                    this.startCameraBtn.disabled = false;
+                    this.stopCameraBtn.disabled = true;
+                    this.capturePhotoBtn.disabled = true;
+                    this.screenshotCacheBtn.disabled = true;
+                    this.startRecordingBtn.disabled = true;
+                    
+                    if (this.isRecording) {
+                        this.stopRecording();
+                    }
+                    
+                    this.sendCommand('stop_camera');
+                    this.log('摄像头已停止', 'info');
+                }
+            }
+            
+            capturePhoto() {
+                const canvas = this.photoCanvas;
+                canvas.width = this.video.videoWidth;
+                canvas.height = this.video.videoHeight;
+                
+                const ctx = canvas.getContext('2d');
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+                ctx.drawImage(this.video, 0, 0);
+                
+                const link = document.createElement('a');
+                link.download = `photo_${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                
+                this.sendCommand('capture_photo');
+            }
+            
+            async initCache() {
+                if ('caches' in window) {
+                    try {
+                        await caches.open(this.cacheName);
+                        this.log('缓存系统已初始化', 'info');
+                    } catch (error) {
+                        this.log('缓存初始化失败: ' + error.message, 'error');
+                    }
+                } else {
+                    this.log('浏览器不支持Cache API', 'error');
+                }
+            }
+            
+            async screenshotToCache() {
+                if (!this.stream) {
+                    this.log('请先启动摄像头', 'error');
+                    return;
+                }
+                
+                const canvas = this.photoCanvas;
+                canvas.width = this.video.videoWidth;
+                canvas.height = this.video.videoHeight;
+                
+                const ctx = canvas.getContext('2d');
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+                ctx.drawImage(this.video, 0, 0);
+                
+                const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+                const filename = `screenshot_${timestamp}.png`;
+                
+                try {
+                    const dataUrl = canvas.toDataURL('image/png');
+                    const base64Data = dataUrl.split(',')[1];
+                    const binaryString = atob(base64Data);
+                    const bytes = new Uint8Array(binaryString.length);
+                    for (let i = 0; i < binaryString.length; i++) {
+                        bytes[i] = binaryString.charCodeAt(i);
+                    }
+                    
+                    const blob = new Blob([bytes], { type: 'image/png' });
+                    
+                    const cache = await caches.open(this.cacheName);
+                    const request = new Request(`cached-image://${filename}`);
+                    const response = new Response(blob, {
+                        headers: { 'Content-Type': 'image/png' }
+                    });
+                    
+                    await cache.put(request, response);
+                    
+                    this.log(`截屏已保存到缓存: ${filename}`, 'success');
+                    this.sendCommand('capture_photo');
+                    this.loadCachedImages();
+                } catch (error) {
+                    this.log('保存到缓存失败: ' + error.message, 'error');
+                }
+            }
+            
+            async loadCachedImages() {
+                if (!('caches' in window)) {
+                    this.log('浏览器不支持Cache API', 'error');
+                    return;
+                }
+                
+                try {
+                    const cache = await caches.open(this.cacheName);
+                    const requests = await cache.keys();
+                    
+                    this.cacheGallery.innerHTML = '';
+                    
+                    if (requests.length === 0) {
+                        this.cacheGallery.innerHTML = '<div style="color: #888; text-align: center; padding: 20px;">暂无缓存图片</div>';
+                        this.log('缓存中没有图片', 'info');
+                        return;
+                    }
+                    
+                    this.log(`发现 ${requests.length} 张缓存图片`, 'success');
+                    
+                    for (const request of requests) {
+                        const response = await cache.match(request);
+                        const blob = await response.blob();
+                        const url = URL.createObjectURL(blob);
+                        const filename = request.url.replace('cached-image://', '');
+                        
+                        const item = document.createElement('div');
+                        item.className = 'cache-item';
+                        item.innerHTML = `
+                            <img src="${url}" alt="${filename}" onclick="window.open('${url}', '_blank')">
+                            <div class="cache-overlay">
+                                <button onclick="cameraController.downloadFromCache('${filename}')">下载</button>
+                                <button onclick="cameraController.deleteFromCache('${filename}')">删除</button>
+                            </div>
+                        `;
+                        this.cacheGallery.appendChild(item);
+                    }
+                } catch (error) {
+                    this.log('加载缓存图片失败: ' + error.message, 'error');
+                }
+            }
+            
+            async downloadFromCache(filename) {
+                try {
+                    const cache = await caches.open(this.cacheName);
+                    const request = new Request(`cached-image://${filename}`);
+                    const response = await cache.match(request);
+                    
+                    if (response) {
+                        const blob = await response.blob();
+                        const url = URL.createObjectURL(blob);
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.download = filename;
+                        link.click();
+                        URL.revokeObjectURL(url);
+                        this.log(`已下载: ${filename}`, 'success');
+                    }
+                } catch (error) {
+                    this.log('下载失败: ' + error.message, 'error');
+                }
+            }
+            
+            async deleteFromCache(filename) {
+                try {
+                    const cache = await caches.open(this.cacheName);
+                    const request = new Request(`cached-image://${filename}`);
+                    await cache.delete(request);
+                    this.log(`已删除: ${filename}`, 'info');
+                    this.loadCachedImages();
+                } catch (error) {
+                    this.log('删除失败: ' + error.message, 'error');
+                }
+            }
+            
+            async clearAllCache() {
+                try {
+                    await caches.delete(this.cacheName);
+                    await caches.open(this.cacheName);
+                    this.cacheGallery.innerHTML = '<div style="color: #888; text-align: center; padding: 20px;">暂无缓存图片</div>';
+                    this.log('缓存已清空', 'info');
+                } catch (error) {
+                    this.log('清空缓存失败: ' + error.message, 'error');
+                }
+            }
+            
+            startRecording() {
+                if (this.stream) {
+                    this.recordedChunks = [];
+                    
+                    const options = { mimeType: 'video/webm;codecs=vp9' };
+                    if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+                        options.mimeType = 'video/webm';
+                    }
+                    
+                    this.mediaRecorder = new MediaRecorder(this.stream, options);
+                    
+                    this.mediaRecorder.ondataavailable = (event) => {
+                        if (event.data.size > 0) {
+                            this.recordedChunks.push(event.data);
+                        }
+                    };
+                    
+                    this.mediaRecorder.onstop = () => {
+                        const blob = new Blob(this.recordedChunks, { type: 'video/webm' });
+                        const url = URL.createObjectURL(blob);
+                        const link = document.createElement('a');
+                        link.download = `video_${new Date().toISOString().replace(/[:.]/g, '-')}.webm`;
+                        link.href = url;
+                        link.click();
+                        URL.revokeObjectURL(url);
+                    };
+                    
+                    this.mediaRecorder.start();
+                    this.isRecording = true;
+                    
+                    this.startRecordingBtn.style.display = 'none';
+                    this.stopRecordingBtn.style.display = 'block';
+                    
+                    this.sendCommand('start_recording');
+                    this.log('录像已开始', 'success');
+                }
+            }
+            
+            stopRecording() {
+                if (this.mediaRecorder && this.isRecording) {
+                    this.mediaRecorder.stop();
+                    this.isRecording = false;
+                    
+                    this.startRecordingBtn.style.display = 'block';
+                    this.stopRecordingBtn.style.display = 'none';
+                    
+                    this.sendCommand('stop_recording');
+                    this.log('录像已停止，文件已保存', 'info');
+                }
+            }
+            
+            log(message, type = 'info') {
+                const entry = document.createElement('div');
+                entry.className = `log-entry log-${type}`;
+                
+                const time = document.createElement('span');
+                time.className = 'log-time';
+                time.textContent = new Date().toLocaleTimeString();
+                
+                entry.appendChild(time);
+                entry.appendChild(document.createTextNode(message));
+                
+                this.logContainer.appendChild(entry);
+                this.logContainer.scrollTop = this.logContainer.scrollHeight;
+            }
+        }
+        
+        let cameraController;
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            cameraController = new CameraController();
+        });
+    </script>
+</body>
+</html>
